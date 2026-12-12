@@ -1,1 +1,0 @@
-print('pablo es gay')
