@@ -8,14 +8,18 @@ from flask import Flask, request, send_from_directory
 sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
 # ...y despues ya se puede importar lo que hay dentro
 from conexion import conectar
-from modelo import model
+# from modelo import model
 
 app = Flask(__name__)
 
 # ---------- funciones de base de datos (ANTES de app.run) ----------
 
+
+
+
+
 def select():
-    query = "DESC usuarios "
+    query = "select 1 "
     conexion = conectar()          # 1. abrir conexión (sin argumentos)
     try:
         cursor = conexion.cursor() # 2. crear cursor
@@ -24,7 +28,10 @@ def select():
         print(resultado)
         return resultado
     finally:
-        conexion.close()           # cerrar siempre
+        conexion.close()  
+    
+
+       # cerrar siempre
 
 
 def insert(id_usuarios, nombre, edad, sexo, correo, cargo, telefono):
@@ -39,6 +46,51 @@ def insert(id_usuarios, nombre, edad, sexo, correo, cargo, telefono):
         return cursor.rowcount
     finally:
         conexion.close()
+
+
+def insertar_usuario(respuestas):
+    """
+    respuestas = {"nombre": "pablo", "edad": "21", "idolo": "Messi", ...}
+    Guarda cada valor en su tabla catalogo y luego la fila de usuarios con los ids.
+    Todo va en una sola transaccion: si algo falla no queda nada a medias.
+    Devuelve el id_usuarios creado.
+    """
+
+
+    datos = request.form
+    nombre   = datos.get("nombre")
+    edad     = datos.get("edad")
+    sexo     = datos.get("sexo")
+    correo   = datos.get("correo")
+    cargo    = datos.get("cargo")
+    telefono = datos.get("telefono")
+
+    conexion = conectar()
+    try:
+        cursor = conexion.cursor()
+
+        ids = {}
+        for campo, valor in respuestas.items():
+            if campo not in CATALOGOS:
+                raise ValueError(f"Campo no permitido: {campo}")
+            if valor in VALORES_VACIOS:
+                continue
+            ids[f"id_{campo}"] = obtener_o_crear_id(cursor, campo, valor)
+
+        columnas = ", ".join(ids)
+        marcadores = ", ".join(["%s"] * len(ids))
+        cursor.execute(
+            f"INSERT INTO usuarios ({columnas}) VALUES ({marcadores})",
+            tuple(ids.values()),
+        )
+        conexion.commit()  # sin commit no se guarda nada
+        return cursor.lastrowid
+    except Exception:
+        conexion.rollback()
+        raise
+    finally:
+        conexion.close()
+
 
 
 
@@ -70,12 +122,19 @@ def formulario():
     edad     = datos.get("edad")
     sexo     = datos.get("sexo")
     correo   = datos.get("correo")
-    cargo    = datos.get("cargo")
     telefono = datos.get("telefono")
+    idolo =  datos.get("idolo")
+    etnia = datos.get ("etnia")
+    social = datos.get("condicionsocial")
+    nacionalidad = datos.get("nacionalidad")
+    religion = datos.get("religion")
+    
 
-    id_usuarios = uuid.uuid4().hex[:10]  # id_usuarios es VARCHAR(10), no autoincremental
-    insert(id_usuarios, nombre, edad, sexo, correo, cargo, telefono)
-    return f"Usuario guardado con id {id_usuarios}: {nombre}, {edad}, {sexo}, {correo}, {cargo}, {telefono}"
+    
+  #  insert(id_usuarios, nombre, edad, sexo, correo, cargo, telefono)
+    
+    return f"Usuario guardado con id : {nombre}, {edad}, {sexo}, {correo}, {telefono},{idolo},{etnia},{social},{nacionalidad},{religion}", print(datos)
+
 
 
 @app.route("/usuarios")
